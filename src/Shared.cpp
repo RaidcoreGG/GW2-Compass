@@ -1,8 +1,8 @@
 #include "Shared.h"
 
-AddonAPI* APIDefs = nullptr;
+AddonAPI_t* APIDefs = nullptr;
 
 Mumble::Data* MumbleLink = nullptr;
 Mumble::Identity* MumbleIdentity = nullptr;
-NexusLinkData* NexusLink = nullptr;
+NexusLinkData_t* NexusLink = nullptr;
 RTAPI::RealTimeData* RTAPIData = nullptr;

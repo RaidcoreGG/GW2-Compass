@@ -13,17 +13,19 @@
 #include "Version.h"
 
 #include "imgui/imgui.h"
-#include "imgui/imgui_extensions.h"
+#include "imgui_extensions.h"
 #include "resource.h"
+
+using Mumble::Vector3;
 
 namespace dx = DirectX;
 
-void ProcessKeybind(const char* aIdentifier);
+void ProcessKeybind(const char* aIdentifier, bool aIsRelease);
 void OnWindowResized(void* aEventArgs);
 void OnMumbleIdentityUpdated(void* aEventArgs);
-void ReceiveTexture(const char* aIdentifier, Texture* aTexture);
+void ReceiveTexture(const char* aIdentifier, Texture_t* aTexture);
 
-void AddonLoad(AddonAPI* aApi);
+void AddonLoad(AddonAPI_t* aApi);
 void AddonUnload();
 void AddonRender();
 void AddonOptions();
@@ -35,12 +37,12 @@ std::string GetClosestMarkerText(int aRotation, bool full = false);
 
 HMODULE hSelf;
 
-AddonDefinition AddonDef{};
+AddonDefinition_t AddonDef{};
 
 std::filesystem::path AddonPath;
 std::filesystem::path SettingsPath;
 
-Texture* hrTex = nullptr;
+Texture_t* hrTex = nullptr;
 
 float padding = 5.0f;
 
@@ -63,7 +65,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReser
 	return TRUE;
 }
 
-extern "C" __declspec(dllexport) AddonDefinition* GetAddonDef()
+extern "C" __declspec(dllexport) AddonDefinition_t* GetAddonDef()
 {
 	AddonDef.Signature = 17;
 	AddonDef.APIVersion = NEXUS_API_VERSION;
@@ -76,10 +78,10 @@ extern "C" __declspec(dllexport) AddonDefinition* GetAddonDef()
 	AddonDef.Description = "Adds a simple compass widget to the UI, as well as to your character in the world.";
 	AddonDef.Load = AddonLoad;
 	AddonDef.Unload = AddonUnload;
-	AddonDef.Flags = EAddonFlags_None;
+	AddonDef.Flags = AF_None;
 
 	/* not necessary if hosted on Raidcore, but shown anyway for the example also useful as a backup resource */
-	AddonDef.Provider = EUpdateProvider_GitHub;
+	AddonDef.Provider = UP_GitHub;
 	AddonDef.UpdateLink = "https://github.com/RaidcoreGG/GW2-Compass";
 
 	return &AddonDef;
@@ -91,7 +93,7 @@ void OnAddonLoaded(int* aSignature)
 
 	if (*aSignature == RTAPI_SIG)
 	{
-		RTAPIData = (RTAPI::RealTimeData*)APIDefs->GetResource(DL_RTAPI);
+		RTAPIData = (RTAPI::RealTimeData*)APIDefs->DataLink_Get(DL_RTAPI);
 	}
 }
 void OnAddonUnloaded(int* aSignature)
@@ -104,31 +106,31 @@ void OnAddonUnloaded(int* aSignature)
 	}
 }
 
-void AddonLoad(AddonAPI* aApi)
+void AddonLoad(AddonAPI_t* aApi)
 {
 	APIDefs = aApi;
 	ImGui::SetCurrentContext((ImGuiContext*)APIDefs->ImguiContext);
 	ImGui::SetAllocatorFunctions((void* (*)(size_t, void*))APIDefs->ImguiMalloc, (void(*)(void*, void*))APIDefs->ImguiFree); // on imgui 1.80+
 
-	MumbleLink = (Mumble::Data*)APIDefs->GetResource("DL_MUMBLE_LINK");
-	MumbleIdentity = (Mumble::Identity*)APIDefs->GetResource("DL_MUMBLE_LINK_IDENTITY");
-	NexusLink = (NexusLinkData*)APIDefs->GetResource("DL_NEXUS_LINK");
-	RTAPIData = (RTAPI::RealTimeData*)APIDefs->GetResource(DL_RTAPI);
+	MumbleLink = (Mumble::Data*)APIDefs->DataLink_Get("DL_MUMBLE_LINK");
+	MumbleIdentity = (Mumble::Identity*)APIDefs->DataLink_Get("DL_MUMBLE_LINK_IDENTITY");
+	NexusLink = (NexusLinkData_t*)APIDefs->DataLink_Get("DL_NEXUS_LINK");
+	RTAPIData = (RTAPI::RealTimeData*)APIDefs->DataLink_Get(DL_RTAPI);
 
-	APIDefs->RegisterKeybindWithString(COMPASS_TOGGLEVIS, ProcessKeybind, "(null)");
+	APIDefs->InputBinds_RegisterWithString(COMPASS_TOGGLEVIS, ProcessKeybind, "(null)");
 
-	APIDefs->SubscribeEvent(WINDOW_RESIZED, OnWindowResized);
-	APIDefs->SubscribeEvent(MUMBLE_IDENTITY_UPDATED, OnMumbleIdentityUpdated);
+	APIDefs->Events_Subscribe(WINDOW_RESIZED, OnWindowResized);
+	APIDefs->Events_Subscribe(MUMBLE_IDENTITY_UPDATED, OnMumbleIdentityUpdated);
 
-	APIDefs->LoadTextureFromResource(HR_TEX, IDB_PNG1, hSelf, ReceiveTexture);
+	APIDefs->Textures_LoadFromResource(HR_TEX, IDB_PNG1, hSelf, ReceiveTexture);
 
-	APIDefs->AddSimpleShortcut("QAS_COMPASS", AddonShortcut);
+	APIDefs->QuickAccess_AddContextMenu("QAS_COMPASS", "0_QA_MENU", AddonShortcut);
 
-	APIDefs->RegisterRender(ERenderType_Render, AddonRender);
-	APIDefs->RegisterRender(ERenderType_OptionsRender, AddonOptions);
+	APIDefs->GUI_Register(RT_Render, AddonRender);
+	APIDefs->GUI_Register(RT_OptionsRender, AddonOptions);
 
-	AddonPath = APIDefs->GetAddonDirectory("Compass");
-	SettingsPath = APIDefs->GetAddonDirectory("Compass/settings.json");
+	AddonPath = APIDefs->Paths_GetAddonDirectory("Compass");
+	SettingsPath = APIDefs->Paths_GetAddonDirectory("Compass/settings.json");
 	std::filesystem::create_directory(AddonPath);
 	Settings::Load(SettingsPath);
 
@@ -136,16 +138,16 @@ void AddonLoad(AddonAPI* aApi)
 }
 void AddonUnload()
 {
-	APIDefs->DeregisterRender(AddonOptions);
-	APIDefs->DeregisterRender(AddonRender);
+	APIDefs->GUI_Deregister(AddonOptions);
+	APIDefs->GUI_Deregister(AddonRender);
 
-	APIDefs->RemoveSimpleShortcut("QAS_COMPASS");
+	APIDefs->QuickAccess_RemoveContextMenu("QAS_COMPASS");
 
 	// textures do not have to be freed
 
-	APIDefs->UnsubscribeEvent(WINDOW_RESIZED, OnWindowResized);
+	APIDefs->Events_Unsubscribe(WINDOW_RESIZED, OnWindowResized);
 
-	APIDefs->DeregisterKeybind(COMPASS_TOGGLEVIS);
+	APIDefs->InputBinds_Deregister(COMPASS_TOGGLEVIS);
 
 	MumbleLink = nullptr;
 	MumbleIdentity = nullptr;
@@ -542,8 +544,10 @@ void AddonShortcut()
 	}
 }
 
-void ProcessKeybind(const char* aIdentifier)
+void ProcessKeybind(const char* aIdentifier, bool aIsRelease)
 {
+	if (aIsRelease) { return; }
+
 	std::string str = aIdentifier;
 
 	/* if COMPASS_TOGGLEVIS is passed, we toggle the compass visibility */
@@ -563,7 +567,7 @@ void OnMumbleIdentityUpdated(void* aEventArgs)
 	MumbleIdentity = (Mumble::Identity*)aEventArgs;
 }
 
-void ReceiveTexture(const char* aIdentifier, Texture* aTexture)
+void ReceiveTexture(const char* aIdentifier, Texture_t* aTexture)
 {
 	std::string str = aIdentifier;
 

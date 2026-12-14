@@ -1,7 +1,7 @@
 #ifndef IMGUI_EXTENSIONS_H
 #define IMGUI_EXTENSIONS_H
 
-#include "imgui.h"
+#include "imgui/imgui.h"
 
 namespace ImGui
 {

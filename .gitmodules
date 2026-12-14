@@ -1,9 +1,15 @@
 [submodule "src/mumble"]
 	path = src/mumble
-	url = https://github.com/RaidcoreGG/RCGG-lib-mumble-api
+	url = https://github.com/RaidcoreGG/gw2-mumble-cpp
 [submodule "src/nexus"]
 	path = src/nexus
-	url = https://github.com/RaidcoreGG/RCGG-lib-nexus-api
+	url = https://github.com/RaidcoreGG/Nexus-API
 [submodule "src/rtapi"]
 	path = src/rtapi
-	url = https://github.com/RaidcoreGG/GW2-RealTime-API-Releases
+	url = https://github.com/gwdevcommunity/GW2-RealTime-API-Releases
+[submodule "Scripts"]
+	path = Scripts
+	url = https://github.com/RaidcoreGG/build-scripts
+[submodule "src/imgui"]
+	path = src/imgui
+	url = https://github.com/RaidcoreGG/Nexus-imgui18000

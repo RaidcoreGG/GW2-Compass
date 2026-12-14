@@ -5,11 +5,11 @@
 #include "mumble/Mumble.h"
 #include "rtapi/RTAPI.hpp"
 
-extern AddonAPI* APIDefs;
+extern AddonAPI_t* APIDefs;
 
 extern Mumble::Data* MumbleLink;
 extern Mumble::Identity* MumbleIdentity;
-extern NexusLinkData* NexusLink;
+extern NexusLinkData_t* NexusLink;
 extern RTAPI::RealTimeData* RTAPIData;
 
 #endif
